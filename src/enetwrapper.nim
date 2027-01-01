@@ -46,13 +46,22 @@ when defined(linux) or defined(macosx):
   {.passC: "-I/opt/homebrew/include".}
   {.passC: "-I/usr/include".}
 when defined(windows):
-  {.passC: "-IC:/Program Files/enet/include".}
+  # The path contains a space, so it must be quoted for gcc - an unquoted
+  # -IC:/Program Files/... makes gcc treat the tail as linker input files.
+  {.passC: "-I\"C:/Program Files/enet/include\"".}
 
 const
   enetLibDir {.strdefine.} = getEnv("ENET_LIBDIR", "")
   enetPassL = block:
     when defined(windows):
-      "enet.lib"
+      # A bare `enet.lib` is resolved against the *current* directory by
+      # mingw ld, so the directory must be passed explicitly (ENET_LIBDIR)
+      # and the library referenced with -l.
+      var flags = ""
+      if enetLibDir.len > 0:
+        flags.add(" -L" & enetLibDir)
+      flags.add(" -lenet")
+      flags
     else:
       var flags = ""
       for dir in [enetLibDir, getEnv("HOME") & "/.local/lib",
