@@ -4,6 +4,32 @@ Hand-written Nim bindings for the [ENet](https://github.com/lsalzman/enet) relia
 small idiomatic API on top. **No code generator, no Futhark, no libclang** — just Nim's native
 `importc` + `header:` pragmas against `enet/enet.h`.
 
+## Why ENet instead of TCP?
+
+Raw TCP breaks down under real-world game conditions, and raw UDP means rebuilding a lot of
+networking plumbing from scratch. ENet sits in the middle: a lightweight reliable-UDP library
+built to solve TCP's shortcomings for games.
+
+- **No head-of-line blocking.** TCP is one strictly ordered byte stream: a dropped packet stalls
+everything behind it, even newer player positions that already arrived — the "rubber-banding"
+you see. ENet splits traffic across independent **channels**, so a lost chat or inventory packet
+never delays movement on another channel.
+- **Pick the guarantee per packet.** Retrying a position from 100 ms ago is useless when a newer
+one has already replaced it. ENet offers *unreliable unsequenced* (voice, particle triggers),
+*unreliable sequenced* (drops stale state updates for you) and *reliable ordered* (logins, chat,
+match start/end) — where TCP gives you only the last one.
+- **Message framing built in.** TCP is a byte stream with no message boundaries, so you write
+your own length-prefixing. ENet is packet-oriented: send a packet of N bytes, receive that exact
+packet.
+- **Lower overhead, faster control.** No Nagle's algorithm to remember to disable with
+`TCP_NODELAY`, no 3-way handshake or `TIME_WAIT` quirks — instead explicit control over
+connection timeouts, keep-alives and RTT tracking that fits a non-blocking game loop tick.
+- **Tiny and dependency-free.** A small C library with bindings everywhere; this package is the
+Nim one.
+
+TCP (or WebSockets) is still the simpler choice for turn-based games, lobby/matchmaking servers
+and anything HTTP-shaped, where a 100–200 ms spike costs nothing.
+
 ## Features
 
 - **Connection-oriented UDP**: reliable, ordered packets plus unreliable/unsequenced packets
